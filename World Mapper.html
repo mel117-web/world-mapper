@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>World Mapper – Country & Continent Match</title>
+<style>
+  * { box-sizing: border-box; font-family: Arial, sans-serif; }
+  body {
+    margin: 0;
+    background: linear-gradient(135deg, #0ea5e9, #22c55e);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+
+  .screen {
+    width: 920px;
+    height: 580px;
+    background: #f8fafc;
+    border-radius: 16px;
+    padding: 20px;
+    display: none;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+  }
+  .active { display: block; }
+
+  h1, h2 { text-align: center; }
+
+  button {
+    padding: 12px 30px;
+    font-size: 18px;
+    border: none;
+    border-radius: 8px;
+    background: #0284c7;
+    color: white;
+    cursor: pointer;
+  }
+  button:hover { background: #0369a1; }
+
+  .center { text-align: center; margin-top: 40px; }
+
+  .hud {
+    display: flex;
+    justify-content: space-between;
+    font-size: 18px;
+    margin-bottom: 10px;
+  }
+
+  .stars { color: gold; }
+
+  #gameArea {
+    display: flex;
+    justify-content: space-between;
+    height: 430px;
+  }
+
+  .countries, .continents {
+    width: 45%;
+    background: #e5e7eb;
+    border-radius: 12px;
+    padding: 10px;
+    overflow: hidden;
+  }
+
+  .countries h3, .continents h3 {
+    text-align: center;
+    margin-top: 0;
+  }
+
+  .country {
+    background: #93c5fd;
+    margin: 10px;
+    padding: 10px;
+    border-radius: 8px;
+    cursor: grab;
+    text-align: center;
+    font-weight: bold;
+  }
+
+  .continent {
+    background: #d1fae5;
+    margin: 10px;
+    padding: 15px;
+    border-radius: 8px;
+    min-height: 60px;
+    font-weight: bold;
+  }
+
+  .continent.correct { background: #22c55e; color: white; }
+  .continent.wrong { background: #ef4444; color: white; }
+</style>
+</head>
+<body>
+
+<!-- START SCREEN -->
+<div id="startScreen" class="screen active">
+  <h1>🌍 World Mapper</h1>
+  <p style="text-align:center; font-size:18px;">
+    Drag each country to the continent where it belongs.
+  </p>
+  <div class="center">
+    <button onclick="startGame()">Start Game</button>
+  </div>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="gameScreen" class="screen">
+  <div class="hud">
+    <div>Score: <span id="score">0</span></div>
+    <div>Level: <span id="level">1</span></div>
+    <div>Time: <span id="time">60</span>s</div>
+    <div class="stars" id="stars">⭐</div>
+  </div>
+
+  <div id="gameArea">
+    <div class="countries">
+      <h3>Countries</h3>
+      <div id="countryList"></div>
+    </div>
+
+    <div class="continents">
+      <h3>Continents</h3>
+      <div id="continentList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- END SCREEN (TIME UP) -->
+<div id="endScreen" class="screen">
+  <h1>⏱️ Time's Up!</h1>
+  <h2>Score: <span id="finalScore"></span></h2>
+  <h3>Stars: <span id="finalStars"></span></h3>
+  <div class="center">
+    <button onclick="restartGame()">Play Again</button>
+  </div>
+</div>
+
+<!-- FINISH SCREEN -->
+<div id="finishScreen" class="screen">
+  <h1>🏆 All Levels Completed!</h1>
+  <h2>World Explorer Certified 🌐</h2>
+  <h3>Final Score: <span id="finishScore"></span></h3>
+  <h3>Stars Earned: <span id="finishStars"></span></h3>
+  <div class="center">
+    <button onclick="restartGame()">Play Again</button>
+  </div>
+</div>
+
+<script>
+  const screens = {
+    start: document.getElementById('startScreen'),
+    game: document.getElementById('gameScreen'),
+    end: document.getElementById('endScreen'),
+    finish: document.getElementById('finishScreen')
+  };
+
+  const countryList = document.getElementById('countryList');
+  const continentList = document.getElementById('continentList');
+
+  const scoreEl = document.getElementById('score');
+  const levelEl = document.getElementById('level');
+  const timeEl = document.getElementById('time');
+  const starsEl = document.getElementById('stars');
+
+  let score = 0;
+  let level = 1;
+  let stars = 1;
+  let timeLeft = 60;
+  let timer;
+  let matchedCount = 0;
+
+  const levels = [
+    {
+      countries: { Japan: 'Asia', France: 'Europe', Kenya: 'Africa' },
+      continents: ['Asia', 'Europe', 'Africa']
+    },
+    {
+      countries: { Brazil: 'South America', Canada: 'North America', Germany: 'Europe' },
+      continents: ['South America', 'North America', 'Europe']
+    },
+    {
+      countries: { Australia: 'Australia', Egypt: 'Africa', China: 'Asia' },
+      continents: ['Australia', 'Africa', 'Asia']
+    }
+  ];
+
+  function startGame() {
+    switchScreen('game');
+    resetGame();
+    timer = setInterval(updateTimer, 1000);
+  }
+
+  function resetGame() {
+    score = 0;
+    level = 1;
+    stars = 1;
+    timeLeft = 60;
+    loadLevel();
+    updateHUD();
+  }
+
+  function updateHUD() {
+    scoreEl.textContent = score;
+    levelEl.textContent = level;
+    timeEl.textContent = timeLeft;
+    starsEl.textContent = '⭐'.repeat(stars);
+  }
+
+  function loadLevel() {
+    countryList.innerHTML = '';
+    continentList.innerHTML = '';
+    matchedCount = 0;
+
+    const data = levels[level - 1];
+
+    Object.keys(data.countries).sort(() => Math.random() - 0.5).forEach(country => {
+      const div = document.createElement('div');
+      div.className = 'country';
+      div.textContent = country;
+      div.draggable = true;
+      div.dataset.continent = data.countries[country];
+      div.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('text', div.dataset.continent);
+        e.dataTransfer.setData('country', country);
+      });
+      countryList.appendChild(div);
+    });
+
+    data.continents.sort(() => Math.random() - 0.5).forEach(continent => {
+      const div = document.createElement('div');
+      div.className = 'continent';
+      div.textContent = continent;
+
+      div.addEventListener('dragover', e => e.preventDefault());
+      div.addEventListener('drop', e => {
+        const correct = e.dataTransfer.getData('text');
+        if (continent === correct) {
+          div.classList.add('correct');
+          score += 20;
+          matchedCount++;
+          if (matchedCount === Object.keys(data.countries).length) nextLevel();
+        } else {
+          div.classList.add('wrong');
+          score -= 5;
+          setTimeout(() => div.classList.remove('wrong'), 600);
+        }
+        updateHUD();
+      });
+
+      continentList.appendChild(div);
+    });
+  }
+
+  function nextLevel() {
+    stars = Math.min(3, stars + 1);
+    level++;
+    if (level > levels.length) finishGame();
+    else loadLevel();
+    updateHUD();
+  }
+
+  function updateTimer() {
+    timeLeft--;
+    updateHUD();
+    if (timeLeft <= 0) endGame();
+  }
+
+  function endGame() {
+    clearInterval(timer);
+    switchScreen('end');
+    document.getElementById('finalScore').textContent = score;
+    document.getElementById('finalStars').textContent = '⭐'.repeat(stars);
+  }
+
+  function finishGame() {
+    clearInterval(timer);
+    switchScreen('finish');
+    document.getElementById('finishScore').textContent = score;
+    document.getElementById('finishStars').textContent = '⭐'.repeat(stars);
+  }
+
+  function restartGame() {
+    switchScreen('start');
+  }
+
+  function switchScreen(name) {
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    screens[name].classList.add('active');
+  }
+</script>
+
+</body>
+</html>
